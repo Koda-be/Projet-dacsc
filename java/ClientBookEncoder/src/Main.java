@@ -1,5 +1,7 @@
+import view.EncoderDemo;
+
 public class Main {
     public static void main(String[] args) {
-        System.out.println("ClientBookEncoder");
+        EncoderDemo.launch();
     }
 }

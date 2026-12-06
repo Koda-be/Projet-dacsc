@@ -12,7 +12,7 @@ d’entrée est la classe `Main`, dans le dossier `src`.
    installé sur la machine. Au besoin, faire un clic droit sur `src` et choisir
    **Mark Directory as > Sources Root**.
 4. Ouvrir `src/Main.java` et lancer `Main.main()` avec le bouton situé à
-   côté de la méthode. La console doit afficher `ClientBookEncoder`.
+   côté de la méthode. La fenêtre Swing s’ouvre en mode démo.
 
 ## Compiler et lancer depuis PowerShell
 
@@ -26,6 +26,13 @@ if ($LASTEXITCODE -eq 0) { java -cp out Main }
 ```
 
 Le dossier `out/` et les réglages IntelliJ `.idea/` et `*.iml` sont locaux.
+
+## Essayer l’interface Swing
+
+Dans **Session > Connexion…**, saisir un identifiant et un mot de passe
+fictifs. Le mode démo permet de choisir ou de créer un auteur et un sujet,
+puis d’ajouter un livre au tableau de la session. Les données de démonstration
+sont conservées en mémoire jusqu’à la fermeture de l’application.
 
 ## Vérifier LOGIN et LOGOUT
 
