@@ -1,0 +1,2 @@
+/** Network communication. */
+package network;
