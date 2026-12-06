@@ -1,5 +1,4 @@
-import network.ObepConnection;
-import network.ObepFrame;
+import network.ObepClient;
 
 import java.io.Console;
 import java.io.IOException;
@@ -14,7 +13,6 @@ import java.util.List;
 /** Console entry point for checking authentication against an OBEP server. */
 public final class ObepLoginProbe {
     private static final int TIMEOUT_MILLIS = 5000;
-    private static final int MAX_CREDENTIAL_BYTES = 19;
 
     private ObepLoginProbe() {
     }
@@ -37,17 +35,15 @@ public final class ObepLoginProbe {
             if (port < 1 || port > 65535) {
                 throw new IllegalArgumentException("Le port doit être compris entre 1 et 65535.");
             }
-            String loginBody = args.length == 3 ? readLoginFile(Path.of(args[2])) : readLoginConsole();
-            try (ObepConnection connection = new ObepConnection(args[0], port, TIMEOUT_MILLIS, TIMEOUT_MILLIS)) {
-                ObepFrame.Status login = exchangeWithoutResponseBody(connection, ObepFrame.Command.LOGIN, loginBody);
-                if (login == ObepFrame.Status.FAILURE) {
+            Credentials credentials = args.length == 3 ? readLoginFile(Path.of(args[2])) : readLoginConsole();
+            try (ObepClient client = new ObepClient(args[0], port, TIMEOUT_MILLIS, TIMEOUT_MILLIS)) {
+                if (!client.login(credentials.login(), credentials.password())) {
                     System.out.println("LOGIN : authentification refusée.");
                     return 2;
                 }
                 System.out.println("LOGIN : authentification réussie.");
 
-                ObepFrame.Status logout = exchangeWithoutResponseBody(connection, ObepFrame.Command.LOGOUT, "");
-                if (logout == ObepFrame.Status.FAILURE) {
+                if (!client.logout()) {
                     System.err.println("LOGOUT : déconnexion refusée par le serveur.");
                     return 1;
                 }
@@ -70,24 +66,15 @@ public final class ObepLoginProbe {
         return 1;
     }
 
-    private static ObepFrame.Status exchangeWithoutResponseBody(
-            ObepConnection connection, ObepFrame.Command command, String body) throws IOException {
-        ObepFrame.Response response = connection.exchange(command, body);
-        if (!response.body().isEmpty()) {
-            throw new ProtocolException(command + " doit répondre sans contenu.");
-        }
-        return response.status();
-    }
-
-    private static String readLoginFile(Path path) throws IOException {
+    private static Credentials readLoginFile(Path path) throws IOException {
         List<String> lines = Files.readAllLines(path, StandardCharsets.UTF_8);
         if (lines.size() != 2) {
             throw new IllegalArgumentException("Le fichier doit contenir le login et le mot de passe sur deux lignes.");
         }
-        return loginBody(lines.get(0), lines.get(1));
+        return new Credentials(lines.get(0), lines.get(1));
     }
 
-    private static String readLoginConsole() {
+    private static Credentials readLoginConsole() {
         Console console = System.console();
         if (console == null) {
             throw new IllegalArgumentException("Lancez le programme dans un terminal ou indiquez un fichier d’identifiants local.");
@@ -98,23 +85,12 @@ public final class ObepLoginProbe {
             throw new IllegalArgumentException("Saisie des identifiants interrompue.");
         }
         try {
-            return loginBody(login, new String(password));
+            return new Credentials(login, new String(password));
         } finally {
             Arrays.fill(password, '\0');
         }
     }
 
-    private static String loginBody(String login, String password) {
-        validateCredential(login, "Le login");
-        validateCredential(password, "Le mot de passe");
-        return "ID:0|login:" + login + "|password:" + password;
-    }
-
-    private static void validateCredential(String value, String label) {
-        if (value == null || value.isEmpty() || value.getBytes(StandardCharsets.UTF_8).length > MAX_CREDENTIAL_BYTES
-                || value.indexOf('|') >= 0 || value.indexOf('\0') >= 0
-                || value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0) {
-            throw new IllegalArgumentException(label + " doit contenir entre 1 et 19 octets UTF-8 sans séparateur ni retour à la ligne.");
-        }
+    private record Credentials(String login, String password) {
     }
 }
