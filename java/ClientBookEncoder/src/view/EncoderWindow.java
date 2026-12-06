@@ -80,7 +80,7 @@ public final class EncoderWindow extends JFrame {
         content.add(sessionBooks(), BorderLayout.CENTER);
         setContentPane(content);
 
-        setAuthenticated(false, "Déconnecté");
+        setSessionControls(true, false, false, "Déconnecté");
         pack();
         setMinimumSize(getSize());
         setLocationRelativeTo(null);
@@ -106,13 +106,13 @@ public final class EncoderWindow extends JFrame {
         addBook.addActionListener(event -> action.run());
     }
 
-    public void setAuthenticated(boolean authenticated, String message) {
+    public void setSessionControls(boolean canLogin, boolean canLogout, boolean canEdit, String message) {
         status.setText(message);
-        login.setEnabled(!authenticated);
-        logout.setEnabled(authenticated);
+        login.setEnabled(canLogin);
+        logout.setEnabled(canLogout);
         for (JComponent component : new JComponent[]{
                 title, isbn, pages, year, price, stock, authors, subjects, addAuthor, addSubject, addBook, clear}) {
-            component.setEnabled(authenticated);
+            component.setEnabled(canEdit);
         }
     }
 
@@ -122,6 +122,12 @@ public final class EncoderWindow extends JFrame {
 
     public void setSubjects(List<Subject> values) {
         subjects.setModel(new DefaultComboBoxModel<>(values.toArray(Subject[]::new)));
+    }
+
+    public void updateBookAvailability() {
+        authors.setEnabled(authors.getItemCount() > 0);
+        subjects.setEnabled(subjects.getItemCount() > 0);
+        addBook.setEnabled(authors.getSelectedItem() != null && subjects.getSelectedItem() != null);
     }
 
     public void selectAuthor(Author author) {
@@ -170,7 +176,7 @@ public final class EncoderWindow extends JFrame {
         return Optional.empty();
     }
 
-    public BookDraft readBook() {
+    public BookInput readBook() {
         Author author = (Author) authors.getSelectedItem();
         Subject subject = (Subject) subjects.getSelectedItem();
         if (author == null || subject == null) {
@@ -186,9 +192,10 @@ public final class EncoderWindow extends JFrame {
         } catch (ParseException e) {
             throw new IllegalArgumentException("Vérifiez les valeurs des pages, du stock, du prix et de l’année.", e);
         }
-        return new BookDraft(author.id(), subject.id(), (Integer) pages.getValue(), (Integer) stock.getValue(),
+        BookDraft draft = new BookDraft(author.id(), subject.id(), (Integer) pages.getValue(), (Integer) stock.getValue(),
                 BigDecimal.valueOf((Double) price.getValue()), (Integer) year.getValue(),
                 title.getText().strip(), isbn.getText().strip());
+        return new BookInput(draft, author, subject);
     }
 
     public void showAddedBook(int id, BookDraft book, Author author, Subject subject) {
@@ -312,5 +319,8 @@ public final class EncoderWindow extends JFrame {
     }
 
     public record AuthorInput(String lastName, String firstName, LocalDate birthDate) {
+    }
+
+    public record BookInput(BookDraft draft, Author author, Subject subject) {
     }
 }
