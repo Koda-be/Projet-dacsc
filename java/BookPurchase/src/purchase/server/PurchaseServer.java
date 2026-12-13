@@ -1,17 +1,24 @@
 package purchase.server;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
-import java.io.InputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Properties;
+import purchase.dao.BookDAO;
+import purchase.protocol.SelectBookRequest;
+import purchase.protocol.SelectBookResponse;
 
 public final class PurchaseServer {
-    public static void main(String[] args) throws IOException {
+    public static void main(String[] args) throws IOException, SQLException {
         Path configPath = Path.of(args.length == 0 ? ".purchase.properties" : args[0]);
         Properties config = new Properties();
         try (InputStream input = Files.newInputStream(configPath)) {
@@ -25,9 +32,12 @@ public final class PurchaseServer {
         }
 
         SocketQueue queue = new SocketQueue();
-        try (ServerSocket listener = new ServerSocket(port)) {
+        try (Connection connection = DriverManager.getConnection(config.getProperty("DB_URL"),
+                     config.getProperty("DB_USER"), config.getProperty("DB_PASSWORD"));
+             ServerSocket listener = new ServerSocket(port)) {
+            BookDAO books = new BookDAO(connection);
             for (int i = 1; i <= threadCount; i++) {
-                Thread worker = new Thread(() -> processRequests(queue), "achat-" + i);
+                Thread worker = new Thread(() -> processRequests(queue, books), "achat-" + i);
                 worker.setDaemon(true);
                 worker.start();
             }
@@ -40,11 +50,11 @@ public final class PurchaseServer {
         }
     }
 
-    private static void processRequests(SocketQueue queue) {
+    private static void processRequests(SocketQueue queue, BookDAO books) {
         try {
             while (true) {
                 try (Socket socket = queue.take()) {
-                    reply(socket);
+                    reply(socket, books);
                 } catch (IOException | ClassNotFoundException e) {
                     System.err.println("Échange Achat interrompu : " + e.getMessage());
                 }
@@ -54,15 +64,29 @@ public final class PurchaseServer {
         }
     }
 
-    private static void reply(Socket socket) throws IOException, ClassNotFoundException {
+    private static void reply(Socket socket, BookDAO books) throws IOException, ClassNotFoundException {
         ObjectOutputStream output = new ObjectOutputStream(socket.getOutputStream());
         output.flush();
         ObjectInputStream input = new ObjectInputStream(socket.getInputStream());
 
-        // Échange de test de l'étape 1. Les objets BSPP viendront avec les commandes.
         Object request = input.readObject();
-        String response = "PING".equals(request) ? "PONG" : "Commande de test inconnue";
+        Object response = "PING".equals(request) ? "PONG" : "Commande de test inconnue";
+        if (request instanceof SelectBookRequest selectBook) {
+            response = selectBooks(books, selectBook);
+        }
         output.writeObject(response);
         output.flush();
+    }
+
+    private static SelectBookResponse selectBooks(BookDAO books, SelectBookRequest request) {
+        if (request.criteria() == null) {
+            return new SelectBookResponse(new ArrayList<>(), "Critères manquants.");
+        }
+        try {
+            return new SelectBookResponse(books.search(request.criteria()), null);
+        } catch (SQLException e) {
+            System.err.println("Échec SELECT_BOOK : " + e.getMessage());
+            return new SelectBookResponse(new ArrayList<>(), "Recherche indisponible.");
+        }
     }
 }
