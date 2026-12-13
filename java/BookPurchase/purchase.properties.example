@@ -1,0 +1,5 @@
+PORT_PAYMENT=45679
+NTHREAD=3
+DB_URL=jdbc:mysql://localhost:3306/PourStudent
+DB_USER=Student
+DB_PASSWORD=

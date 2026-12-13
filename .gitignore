@@ -73,5 +73,7 @@ ClientBookEncoderQt/**
 .client.cfg
 .server.cfg
 .mysql-dacsc.cnf
+.purchase.properties
+/java/BookPurchase/out/
 
 .test-dacsc.credentials
