@@ -9,7 +9,15 @@ javac -encoding UTF-8 --release 21 -d out $(find src -name '*.java')
 ```
 
 Renseigner l'URL JDBC, l'utilisateur et le mot de passe MySQL dans
-`.purchase.properties`, ignoré par Git. Puis lancer le serveur :
+`.purchase.properties`, ignoré par Git. Sur la base qui contient déjà
+le catalogue, importer les trois tables de l'achat avec le compte MySQL
+autorisé à créer des tables. Pour la base de la VM :
+
+```sh
+mysql -u Student -p PourStudent < sql/01-purchase-tables.sql
+```
+
+Puis lancer le serveur :
 
 ```sh
 JDBC_JAR="$HOME/DACSC/LaboDACSC2026_sources/JARs/mysql-connector-j-8.0.32.jar"
@@ -23,3 +31,10 @@ aussi leur filtre. Le prix doit être strictement inférieur à `maxPrice`.
 Un `SelectBookResponse` contient la liste des livres et un message
 d'erreur éventuel. Le test du transport accepte aussi la chaîne `PING`
 et renvoie la chaîne `PONG`.
+
+La commande `CLIENT` reçoit un `ClientRequest` avec le nom, le prénom et
+le booléen `newClient`. Un client existant reçoit son numéro. Si le couple
+est inconnu, `newClient=true` autorise sa création et `false` renvoie une
+erreur. `ClientResponse` contient le numéro ou un message d'erreur. Le
+couple nom-prénom identifie une fiche client. La commande retourne cet
+identifiant sans créer de panier.

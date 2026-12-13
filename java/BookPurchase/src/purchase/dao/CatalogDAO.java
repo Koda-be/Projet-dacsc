@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 
 abstract class CatalogDAO<T> {
-    private final Connection connection;
+    final Connection connection;
     private final String table;
     private final String columns;
 

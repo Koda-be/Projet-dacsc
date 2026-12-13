@@ -14,6 +14,10 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Properties;
 import purchase.dao.BookDAO;
+import purchase.dao.ClientDAO;
+import purchase.model.Client;
+import purchase.protocol.ClientRequest;
+import purchase.protocol.ClientResponse;
 import purchase.protocol.SelectBookRequest;
 import purchase.protocol.SelectBookResponse;
 
@@ -36,8 +40,9 @@ public final class PurchaseServer {
                      config.getProperty("DB_USER"), config.getProperty("DB_PASSWORD"));
              ServerSocket listener = new ServerSocket(port)) {
             BookDAO books = new BookDAO(connection);
+            ClientDAO clients = new ClientDAO(connection);
             for (int i = 1; i <= threadCount; i++) {
-                Thread worker = new Thread(() -> processRequests(queue, books), "achat-" + i);
+                Thread worker = new Thread(() -> processRequests(queue, books, clients), "achat-" + i);
                 worker.setDaemon(true);
                 worker.start();
             }
@@ -50,11 +55,11 @@ public final class PurchaseServer {
         }
     }
 
-    private static void processRequests(SocketQueue queue, BookDAO books) {
+    private static void processRequests(SocketQueue queue, BookDAO books, ClientDAO clients) {
         try {
             while (true) {
                 try (Socket socket = queue.take()) {
-                    reply(socket, books);
+                    reply(socket, books, clients);
                 } catch (IOException | ClassNotFoundException e) {
                     System.err.println("Échange Achat interrompu : " + e.getMessage());
                 }
@@ -64,7 +69,8 @@ public final class PurchaseServer {
         }
     }
 
-    private static void reply(Socket socket, BookDAO books) throws IOException, ClassNotFoundException {
+    private static void reply(Socket socket, BookDAO books, ClientDAO clients)
+            throws IOException, ClassNotFoundException {
         ObjectOutputStream output = new ObjectOutputStream(socket.getOutputStream());
         output.flush();
         ObjectInputStream input = new ObjectInputStream(socket.getInputStream());
@@ -73,9 +79,32 @@ public final class PurchaseServer {
         Object response = "PING".equals(request) ? "PONG" : "Commande de test inconnue";
         if (request instanceof SelectBookRequest selectBook) {
             response = selectBooks(books, selectBook);
+        } else if (request instanceof ClientRequest client) {
+            response = findClient(clients, client);
         }
         output.writeObject(response);
         output.flush();
+    }
+
+    private static ClientResponse findClient(ClientDAO clients, ClientRequest request) {
+        if (request.lastName() == null || request.firstName() == null) {
+            return new ClientResponse(null, "Le nom et le prénom sont requis.");
+        }
+        String lastName = request.lastName().strip();
+        String firstName = request.firstName().strip();
+        if (lastName.isEmpty() || firstName.isEmpty()
+                || lastName.length() > Client.MAX_NAME_LENGTH
+                || firstName.length() > Client.MAX_NAME_LENGTH) {
+            return new ClientResponse(null, "Le nom et le prénom doivent contenir de 1 à 50 caractères.");
+        }
+
+        try {
+            Integer id = clients.findOrCreate(lastName, firstName, request.newClient());
+            return new ClientResponse(id, id == null ? "Client introuvable." : null);
+        } catch (SQLException e) {
+            System.err.println("Échec CLIENT : " + e.getMessage());
+            return new ClientResponse(null, "Recherche ou création du client indisponible.");
+        }
     }
 
     private static SelectBookResponse selectBooks(BookDAO books, SelectBookRequest request) {
