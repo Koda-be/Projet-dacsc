@@ -14,8 +14,10 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Properties;
 import purchase.dao.BookDAO;
+import purchase.dao.CaddyDAO;
 import purchase.dao.ClientDAO;
 import purchase.model.Client;
+import purchase.protocol.CaddyItemRequest;
 import purchase.protocol.ClientRequest;
 import purchase.protocol.ClientResponse;
 import purchase.protocol.SelectBookRequest;
@@ -41,8 +43,9 @@ public final class PurchaseServer {
              ServerSocket listener = new ServerSocket(port)) {
             BookDAO books = new BookDAO(connection);
             ClientDAO clients = new ClientDAO(connection);
+            CaddyDAO caddies = new CaddyDAO(connection);
             for (int i = 1; i <= threadCount; i++) {
-                Thread worker = new Thread(() -> processRequests(queue, books, clients), "achat-" + i);
+                Thread worker = new Thread(() -> processRequests(queue, books, clients, caddies), "achat-" + i);
                 worker.setDaemon(true);
                 worker.start();
             }
@@ -55,11 +58,11 @@ public final class PurchaseServer {
         }
     }
 
-    private static void processRequests(SocketQueue queue, BookDAO books, ClientDAO clients) {
+    private static void processRequests(SocketQueue queue, BookDAO books, ClientDAO clients, CaddyDAO caddies) {
         try {
             while (true) {
                 try (Socket socket = queue.take()) {
-                    reply(socket, books, clients);
+                    reply(socket, books, clients, caddies);
                 } catch (IOException | ClassNotFoundException e) {
                     System.err.println("Échange Achat interrompu : " + e.getMessage());
                 }
@@ -69,7 +72,7 @@ public final class PurchaseServer {
         }
     }
 
-    private static void reply(Socket socket, BookDAO books, ClientDAO clients)
+    private static void reply(Socket socket, BookDAO books, ClientDAO clients, CaddyDAO caddies)
             throws IOException, ClassNotFoundException {
         ObjectOutputStream output = new ObjectOutputStream(socket.getOutputStream());
         output.flush();
@@ -81,9 +84,27 @@ public final class PurchaseServer {
             response = selectBooks(books, selectBook);
         } else if (request instanceof ClientRequest client) {
             response = findClient(clients, client);
+        } else if (request instanceof CaddyItemRequest item) {
+            response = changeItem(caddies, item);
         }
         output.writeObject(response);
         output.flush();
+    }
+
+    private static boolean changeItem(CaddyDAO caddies, CaddyItemRequest item) {
+        if (item.command() == null || item.clientId() < 1 || item.bookId() < 1 || item.quantity() < 1) {
+            return false;
+        }
+        int change = switch (item.command()) {
+            case ADD_CADDY_ITEM -> item.quantity();
+            case DEL_CADDY_ITEM -> -item.quantity();
+        };
+        try {
+            return caddies.changeQuantity(item.clientId(), item.bookId(), change);
+        } catch (SQLException e) {
+            System.err.println("Échec " + item.command() + " : " + e.getMessage());
+            return false;
+        }
     }
 
     private static ClientResponse findClient(ClientDAO clients, ClientRequest request) {

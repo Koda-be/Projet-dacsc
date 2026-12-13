@@ -38,3 +38,10 @@ est inconnu, `newClient=true` autorise sa création et `false` renvoie une
 erreur. `ClientResponse` contient le numéro ou un message d'erreur. Le
 couple nom-prénom identifie une fiche client. La commande retourne cet
 identifiant sans créer de panier.
+
+Pour `ADD_CADDY_ITEM` et `DEL_CADDY_ITEM`, envoyer un `CaddyItemRequest`
+avec la commande, le numéro du client, l'identifiant du livre et la quantité.
+Le serveur renvoie un `Boolean`. Un ajout réserve le stock et crée le panier
+au besoin. Un retrait restitue le stock et supprime la ligne si sa quantité
+devient nulle. Le montant du panier ouvert est recalculé aux prix du catalogue.
+Un panier vidé article par article reste ouvert avec un montant de zéro.
