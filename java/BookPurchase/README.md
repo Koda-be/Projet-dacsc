@@ -52,3 +52,26 @@ stock, puis supprime le panier ouvert et ses lignes. Le paiement marque
 un panier ouvert non vide comme payé et conserve ses lignes. Il s'agit
 de confirmer un paiement réalisé en magasin. Le stock a déjà été réservé
 à l'ajout. Le serveur renvoie un `Boolean` pour ces deux commandes.
+
+## Client Achat Swing
+
+Avec le JDK 21, compiler le module comme indiqué ci-dessus. Dans un
+autre terminal, démarrer le client en indiquant l'hôte et le port
+utilisés par le serveur :
+
+```sh
+java -cp out purchase.client.PurchaseClient 127.0.0.1 45679
+```
+
+Cette adresse convient si le client tourne sur la même machine que le
+serveur. Pour une démonstration réseau, remplacer `127.0.0.1` par
+l'adresse de la machine serveur et vérifier l'accès à `PORT_PAYMENT`.
+Le client utilise les classes du protocole BSPP du module. Seul le
+serveur a besoin du JAR MySQL et de l'accès à la base.
+
+Ouvrir une session au nom du client, rechercher des livres et gérer
+les quantités depuis les deux tableaux. Une recherche sans filtre
+affiche le catalogue. « Vider le panier » restitue le stock et garde
+la session ouverte. « Annuler la session » et « Confirmer le paiement »
+ramènent à l'identification du prochain client. Le tableau du panier
+représente les opérations confirmées pendant la session courante.
