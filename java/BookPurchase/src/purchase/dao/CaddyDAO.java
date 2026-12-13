@@ -14,27 +14,58 @@ public final class CaddyDAO {
     }
 
     public boolean changeQuantity(int clientId, int bookId, int change) throws SQLException {
+        return inTransaction(() -> {
+            Integer caddyId = findOpenCaddy(clientId);
+            if (change > 0) {
+                if (caddyId == null && findNumber("SELECT id FROM clients WHERE id = ?", clientId) == null) {
+                    return false;
+                }
+                if (!reserve(bookId, change)) {
+                    return false;
+                }
+                if (caddyId == null) {
+                    caddyId = createCaddy(clientId);
+                }
+                addItem(caddyId, bookId, change);
+            } else if (caddyId == null || !removeItem(caddyId, bookId, -change)) {
+                return false;
+            }
+
+            updateAmount(caddyId);
+            return true;
+        });
+    }
+
+    public boolean cancel(int clientId) throws SQLException {
+        return inTransaction(() -> {
+            Integer caddyId = findOpenCaddy(clientId);
+            if (caddyId == null) {
+                return false;
+            }
+            update("UPDATE books b JOIN caddy_items i ON i.book_id = b.id"
+                    + " SET b.stock_quantity = b.stock_quantity + i.quantity WHERE i.caddy_id = ?", caddyId);
+            // The foreign key removes the item rows when their caddy is deleted.
+            return update("DELETE FROM caddies WHERE id = ? AND payed = FALSE", caddyId) == 1;
+        });
+    }
+
+    public boolean pay(int clientId) throws SQLException {
+        return inTransaction(() -> {
+            Integer caddyId = findOpenCaddy(clientId);
+            return caddyId != null && update(
+                    "UPDATE caddies SET payed = TRUE WHERE id = ? AND payed = FALSE"
+                            + " AND EXISTS (SELECT 1 FROM caddy_items WHERE caddy_id = ?)", caddyId, caddyId) == 1;
+        });
+    }
+
+    private boolean inTransaction(CaddyOperation operation) throws SQLException {
         synchronized (connection) {
             connection.setAutoCommit(false);
             boolean committed = false;
             try {
-                Integer caddyId = findOpenCaddy(clientId);
-                if (change > 0) {
-                    if (caddyId == null && findNumber("SELECT id FROM clients WHERE id = ?", clientId) == null) {
-                        return false;
-                    }
-                    if (!reserve(bookId, change)) {
-                        return false;
-                    }
-                    if (caddyId == null) {
-                        caddyId = createCaddy(clientId);
-                    }
-                    addItem(caddyId, bookId, change);
-                } else if (caddyId == null || !removeItem(caddyId, bookId, -change)) {
+                if (!operation.execute()) {
                     return false;
                 }
-
-                updateAmount(caddyId);
                 connection.commit();
                 committed = true;
                 return true;
@@ -45,6 +76,11 @@ public final class CaddyDAO {
                 connection.setAutoCommit(true);
             }
         }
+    }
+
+    @FunctionalInterface
+    private interface CaddyOperation {
+        boolean execute() throws SQLException;
     }
 
     private Integer findOpenCaddy(int clientId) throws SQLException {

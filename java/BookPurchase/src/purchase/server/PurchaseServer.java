@@ -18,6 +18,7 @@ import purchase.dao.CaddyDAO;
 import purchase.dao.ClientDAO;
 import purchase.model.Client;
 import purchase.protocol.CaddyItemRequest;
+import purchase.protocol.CaddyRequest;
 import purchase.protocol.ClientRequest;
 import purchase.protocol.ClientResponse;
 import purchase.protocol.SelectBookRequest;
@@ -86,9 +87,26 @@ public final class PurchaseServer {
             response = findClient(clients, client);
         } else if (request instanceof CaddyItemRequest item) {
             response = changeItem(caddies, item);
+        } else if (request instanceof CaddyRequest caddy) {
+            response = finishCaddy(caddies, caddy);
         }
         output.writeObject(response);
         output.flush();
+    }
+
+    private static boolean finishCaddy(CaddyDAO caddies, CaddyRequest request) {
+        if (request.command() == null || request.clientId() < 1) {
+            return false;
+        }
+        try {
+            return switch (request.command()) {
+                case CANCEL_CADDY -> caddies.cancel(request.clientId());
+                case PAY_CADDY -> caddies.pay(request.clientId());
+            };
+        } catch (SQLException e) {
+            System.err.println("Échec " + request.command() + " : " + e.getMessage());
+            return false;
+        }
     }
 
     private static boolean changeItem(CaddyDAO caddies, CaddyItemRequest item) {

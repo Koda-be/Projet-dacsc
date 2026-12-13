@@ -45,3 +45,10 @@ Le serveur renvoie un `Boolean`. Un ajout réserve le stock et crée le panier
 au besoin. Un retrait restitue le stock et supprime la ligne si sa quantité
 devient nulle. Le montant du panier ouvert est recalculé aux prix du catalogue.
 Un panier vidé article par article reste ouvert avec un montant de zéro.
+
+Pour `CANCEL_CADDY` et `PAY_CADDY`, envoyer un `CaddyRequest` avec la
+commande et le numéro du client. L'annulation rend les exemplaires au
+stock, puis supprime le panier ouvert et ses lignes. Le paiement marque
+un panier ouvert non vide comme payé et conserve ses lignes. Il s'agit
+de confirmer un paiement réalisé en magasin. Le stock a déjà été réservé
+à l'ajout. Le serveur renvoie un `Boolean` pour ces deux commandes.
